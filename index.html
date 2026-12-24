@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Did your coding agent really do it?</title>
+<meta name="description" content="Paste your coding agent's “done” message, the git diff and the test output. See which claims have evidence behind them. Nothing leaves your browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2314142b'/><path d='M8 17l5 5 11-12' fill='none' stroke='%23f59e0b' stroke-width='4'/></svg>">
+<style>
+:root{--bg:#14142b;--panel:#1d1d38;--line:#3a3a5c;--text:#f4f3f8;--dim:#b9b8cc;--accent:#f59e0b;--ok:#5fd39a;--bad:#ff8a80;--none:#f9c75c;--hand:#9dbbff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main,footer{max-width:1080px;margin:0 auto;padding:0 20px}
+main{padding-top:44px}
+h1,h2{font-family:Georgia,"Times New Roman",serif;line-height:1.15;margin:0}
+h1{font-size:clamp(30px,5vw,46px);max-width:16em}
+h2{font-size:24px}
+p{margin:0}
+.lead{color:var(--dim);max-width:62ch;margin:14px 0 30px;font-size:17px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid>div:first-child{grid-row:span 2;display:flex;flex-direction:column}
+label{font-weight:600;display:block}
+.hint{color:var(--dim);font-size:14px;margin:2px 0 8px}
+code{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:.92em;color:var(--text)}
+textarea{width:100%;min-height:150px;resize:vertical;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.5 ui-monospace,Consolas,Menlo,monospace}
+.grid>div:first-child textarea{flex:1;min-height:220px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0;align-items:center}
+button{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:#1a1407}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#out{margin-top:40px}
+#out:focus{outline:none}
+.tally{color:var(--dim);margin:6px 0 18px}
+ul{list-style:none;margin:0;padding:0}
+.claim{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:128px 1fr;gap:16px}
+.tag{font-weight:700;font-size:14px;padding-top:2px}
+.contradicted{color:var(--bad)}.missing{color:var(--none)}.hand{color:var(--hand)}.backed{color:var(--ok)}
+.said{overflow-wrap:anywhere}
+.why{color:var(--dim);font-size:15px;overflow-wrap:anywhere}
+section{margin-top:34px}
+section li{padding:5px 0;overflow-wrap:anywhere}
+section p{color:var(--dim);margin:4px 0 8px}
+footer{color:var(--dim);font-size:14px;padding-top:44px;padding-bottom:44px}
+footer p{max-width:75ch;margin-bottom:8px}
+a{color:var(--accent)}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.claim{grid-template-columns:1fr;gap:2px}main{padding-top:28px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Did your coding agent really do it?</h1>
+  <p class="lead">Your agent says “Done, all tests pass.” Paste that message next to the diff and the test output, and see which claims have evidence behind them. Everything runs in your browser. Nothing is sent anywhere.</p>
+
+  <div class="grid">
+    <div>
+      <label for="msg">What the agent said</label>
+      <p class="hint">Its last message, copied as it is.</p>
+      <textarea id="msg" spellcheck="false"></textarea>
+    </div>
+    <div>
+      <label for="diff">The diff</label>
+      <p class="hint">Run <code>git add -N .</code> so new files show, then <code>git diff HEAD</code>.</p>
+      <textarea id="diff" spellcheck="false"></textarea>
+    </div>
+    <div>
+      <label for="tests">The test output</label>
+      <p class="hint">From a run you started yourself. Jest, Vitest, pytest, Go, Cargo, Mocha or Node.</p>
+      <textarea id="tests" spellcheck="false"></textarea>
+    </div>
+  </div>
+  <div class="row">
+    <button class="main" id="go">Check the claims</button>
+    <button id="sample">Try an example</button>
+    <button id="clear">Clear</button>
+  </div>
+
+  <div id="out" tabindex="-1" aria-live="polite"></div>
+</main>
+<footer>
+  <p>This uses fixed rules, not a model, so the same input always gives the same answer. It checks for evidence. It does not review code, and “Backed up” does not mean the code is right.</p>
+  <p>Prototype for <a href="https://ctaio.dev">ctaio.dev</a>.</p>
+</footer>
+<script src="check.js"></script>
+<script src="sample.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const LABEL = { contradicted: 'Contradicted', missing: 'No evidence', hand: 'Check by hand', backed: 'Backed up' };
+const ORDER = ['contradicted', 'missing', 'hand', 'backed'];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+let report = '';
+
+function run() {
+  const out = $('out');
+  out.replaceChildren();
+  const r = DoneCheck.check($('msg').value, $('diff').value, $('tests').value);
+  const sorted = [...r.claims].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
+  const tally = ORDER.map(s => [s, sorted.filter(c => c.status === s).length]).filter(x => x[1]).map(([s, n]) => `${n} ${LABEL[s].toLowerCase()}`).join(', ');
+
+  if (!$('msg').value.trim()) {
+    out.append(el('h2', '', 'Paste the agent’s message first'), el('p', 'tally', 'That is where the claims come from. The diff and test output are the evidence.'));
+    return out.focus();
+  }
+  if (!sorted.length) out.append(el('h2', '', 'No checkable claims found'), el('p', 'tally', 'The message names no file, symbol, test or change I can look up. Ask the agent to list exactly what it changed.'));
+  else {
+    out.append(el('h2', '', `${sorted.length} claim${sorted.length > 1 ? 's' : ''} checked`), el('p', 'tally', tally));
+    const list = el('ul');
+    for (const c of sorted) {
+      const li = el('li', 'claim'), body = el('div');
+      body.append(el('p', 'said', c.text));
+      for (const f of c.findings) body.append(el('p', 'why', f.why));
+      li.append(el('p', 'tag ' + c.status, LABEL[c.status]), body);
+      list.append(li);
+    }
+    out.append(list);
+  }
+  const block = (title, note, items) => {
+    if (!items.length) return;
+    const s = el('section'), ul = el('ul');
+    items.forEach(i => { const li = el('li'); li.append(el('code', '', i)); ul.append(li); });
+    s.append(el('h2', '', title), el('p', '', note), ul);
+    out.append(s);
+  };
+  const flags = r.flags.map(f => `${f.path}: ${f.what}${f.line ? ' → ' + f.line : ''}`);
+  block('Changed, but never mentioned', 'The diff has these files. The agent’s message does not.', r.unmentioned);
+  block('Worth a second look', 'These lines can make a run look cleaner than it is.', flags);
+
+  report = ['**Agent claim check:** ' + (tally || 'no checkable claims'), '', ...sorted.map(c => `- **${LABEL[c.status]}:** ${c.text}\n  ${c.findings.map(f => f.why).join(' ')}`),
+    ...(r.unmentioned.length ? ['', '**Changed, but never mentioned:** ' + r.unmentioned.join(', ')] : []),
+    ...(flags.length ? ['', '**Worth a second look:**', ...flags.map(f => '- ' + f)] : [])].join('\n');
+  const row = el('div', 'row'), copy = el('button', '', 'Copy as Markdown for the PR');
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(report); copy.textContent = 'Copied'; }
+    catch { const t = el('textarea'); t.value = report; t.setAttribute('aria-label', 'Report to copy'); row.after(t); t.select(); copy.textContent = 'Press Ctrl+C to copy'; }
+  });
+  row.append(copy);
+  out.append(row);
+  out.focus({ preventScroll: true });
+  out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+$('go').addEventListener('click', run);
+$('sample').addEventListener('click', () => { $('msg').value = SAMPLE.message; $('diff').value = SAMPLE.diff; $('tests').value = SAMPLE.tests; run(); });
+$('clear').addEventListener('click', () => { ['msg', 'diff', 'tests'].forEach(i => $(i).value = ''); $('out').replaceChildren(); $('msg').focus(); });
+</script>
+</body>
+</html>
