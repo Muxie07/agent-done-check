@@ -127,7 +127,7 @@
       else if (want !== null && tests.passed !== null && want > tests.passed) say('contradicted', `The agent says ${want}. The output shows ${tests.passed} passed.`);
       else if (want !== null && tests.passed !== null && want < tests.passed && /\ball\b/i.test(claim)) say('hand', `The agent says all ${want}, but ${tests.passed} passed. The message may describe an older run.`);
       else say('backed', tests.passed === null ? 'The test output shows no failures.' : `The output shows ${tests.passed} passed and none failed.`);
-      if (tests.read && tests.skipped) say('hand', `${tests.skipped} test(s) were skipped. The agent did not have to run them to say this.`);
+      if (tests.read && tests.skipped) say('hand', `${tests.skipped} skipped, so not run at all.`);
     }
 
     if (/\b(type.?check\w*|types?|tsc|lint\w*|eslint|builds?|compil\w+)\b[^.]*\b(pass\w*|clean\w*|succe\w+|no errors|without errors)\b/i.test(claim))
