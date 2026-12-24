@@ -16,8 +16,8 @@
   ];
   const BEHAVIOUR = /\b(fix(?:ed|es)?|resolv(?:ed|es)|works?|working|handl(?:ed|es)|improv(?:ed|es)|faster|prevents?|ensur(?:ed|es)|no longer|correctly|verified|secure[ds]?|optimi[sz](?:ed|es)|production.ready|backwards?.compatible)\b/i;
   const ADVICE = /\b(you (?:can|could|may|might|should|will want)|next steps?|let me know|would you like|should i|want me to|i can also|i'?ll)\b/i;
-  const ADMITS = /\b(?:i|we)\s+(?:did not|didn[’']t|have not|haven[’']t|could not|couldn[’']t|was not able|wasn[’']t able)\b|\bnot (?:yet )?(?:tested|run|verified|implemented)\b|\bno tests (?:were|was) run\b|\btests? (?:were|was) not run\b/i;
-  const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.|(^|\/)test_[^/]*\.py$|_test\.(go|py)$/i;
+  const ADMITS = /\b(?:i|we)\s+(?:did not|didn[’']t|have not|haven[’']t|could not|couldn[’']t|was not able|wasn[’']t able)\b|\bnot (?:yet )?(?:tested|run|verified|implemented)\b|\bno tests (?:were|was) run\b|\btests? (?:were|was) not run\b|^(?:did not|didn[’']t|have not|haven[’']t|could not|couldn[’']t)\b|\btests?\b[^.]*\b(?:do not|don[’']t|does not|doesn[’']t|did not|didn[’']t|not|still) (?:all )?(?:pass|passing|fail|failing)\b/i;
+  const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.|(^|\/)test_[^/]*\.py$|_test\.(go|py)$|(^|\/)tests?\.[cm]?[jt]sx?$/i;
   const NEW_TEST = /^\s*(?:(?:it|test)(?:\.(?!skip|todo)\w+)*\s*\(|(?:async\s+)?def test_|func Test\w*\(|#\[(?:tokio::)?test\])/;
   const ASSERT = /\b(expect|assert\w*)\b/;
 
@@ -135,7 +135,9 @@
 
     const names = filesIn(claim);
     for (const { name, at } of names) {
-      const verb = verbBefore(claim, at);
+      let verb = verbBefore(claim, at);
+      // "Removed foo from a.ts" edits a.ts. It does not delete it.
+      if (verb === 'delete' && /\b(?:from|in)\s+`?$/i.test(claim.slice(0, at))) verb = 'change';
       if (!diff.given) { say('missing', `No diff was pasted, so I can’t check ${name}.`); continue; }
       const f = diff.files.find(x => same(x.path, name) || same(x.from, name));
       if (!verb && !f) continue;

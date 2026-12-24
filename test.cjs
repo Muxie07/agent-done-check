@@ -54,3 +54,13 @@ test('removed line starting with -- is content, not a header', () => {
   const d = 'diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1 @@\n--- old comment\n+++ odd\n';
   assert.equal(parseDiff(d).files[0].removed.length, 1); assert.equal(parseDiff(d).files.length, 1);
 });
+
+// Found by pasting a realistic message about this repository into the page.
+test('"tests do not pass" is not a passing claim', () => {
+  const ok = '4 passed in 0.1s';
+  for (const m of ["The tests don't pass yet", 'Tests are still failing', 'The tests are not passing', "Didn't run the linter"]) assert.deepEqual(status(m, '', ok), ['hand'], m);
+});
+test('removing something from a file is an edit, not a deletion', () =>
+  assert.deepEqual(status('Removed the old cache from src/a.ts', D('src/a.ts', ['x'], 'new file mode 100644\n')), ['backed']));
+test('a file named test.cjs counts as a test file', () =>
+  assert.deepEqual(status('Added 1 test in test.cjs', D('test.cjs', ["test('a', () => {"])), ['backed']));
